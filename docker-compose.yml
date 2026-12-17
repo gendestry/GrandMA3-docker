@@ -1,0 +1,46 @@
+services:
+  # gma3 runs as root; the X server only trusts the desktop user, so let that user grant root access
+  xhost:
+    image: gma3:2.5.1.1
+    user: "1000:100"
+    network_mode: host
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+    command: ["xhost", "+si:localuser:root"]
+
+  gma3:
+    build: .
+    image: gma3:2.5.1.1
+    container_name: gma3
+    depends_on:
+      xhost:
+        condition: service_completed_successfully
+    # MA-Net3 discovery/sessions and Art-Net/sACN need the host network
+    network_mode: host
+    ipc: host
+    # gMA3 spawns realtime-priority tasks; without these they fail with "Task Noname not spawned (1)"
+    cap_add:
+      - SYS_NICE
+    ulimits:
+      rtprio: 99
+      memlock: -1
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - NVIDIA_DRIVER_CAPABILITIES=all
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+      - /run/udev:/run/udev:ro
+      # User profiles, fixture types, etc.
+      - ./data/gma3_library:/root/MALightingTechnology/gma3_library
+      # Shows, backups and station settings live inside the versioned install dir
+      - ./data/shows:/root/MALightingTechnology/gma3_2.5.1/shared/shows
+      - ./data/backups:/root/MALightingTechnology/gma3_2.5.1/shared/backups
+      - ./data/psr:/root/MALightingTechnology/gma3_2.5.1/shared/psr
+      - ./data/onpc:/root/MALightingTechnology/gma3_2.5.1/onpc
+    # gMA3 needs Vulkan 1.3; NVIDIA GPU is passed in via CDI (nvidia-container-toolkit)
+    devices:
+      - nvidia.com/gpu=all
+      # gMA3 reads mouse/keyboard straight from evdev, not from X
+      - /dev/input:/dev/input
