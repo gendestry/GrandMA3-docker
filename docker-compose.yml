@@ -1,14 +1,24 @@
 services:
-  # gma3 runs as root; the X server only trusts the desktop user, so let that user grant root access
+  # gma3 runs as root; the X server only trusts the desktop user, so let that user grant root access.
+  # It authenticates with $XAUTHORITY, GNOME's or KDE's Xwayland cookie, or (e.g. Hyprland) none at all.
   xhost:
     image: gma3:2.5.1.1
-    user: "1000:100"
+    user: "${HOST_UID:-1000}"
     network_mode: host
     environment:
       - DISPLAY=${DISPLAY:-:0}
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix:ro
-    command: ["xhost", "+si:localuser:root"]
+      - ${XAUTHORITY:-/dev/null}:/xauth:ro
+      - /run/user/${HOST_UID:-1000}:/run/user/host:ro
+    command:
+      - sh
+      - -c
+      - |
+        for a in /xauth /run/user/host/.mutter-Xwaylandauth.* /run/user/host/xauth_*; do
+          [ -s "$$a" ] && XAUTHORITY="$$a" xhost +si:localuser:root 2>/dev/null && exit 0
+        done
+        xhost +si:localuser:root
 
   gma3:
     build: .
@@ -39,8 +49,9 @@ services:
       - ./data/backups:/root/MALightingTechnology/gma3_2.5.1/shared/backups
       - ./data/psr:/root/MALightingTechnology/gma3_2.5.1/shared/psr
       - ./data/onpc:/root/MALightingTechnology/gma3_2.5.1/onpc
-    # gMA3 needs Vulkan 1.3; NVIDIA GPU is passed in via CDI (nvidia-container-toolkit)
+    # gMA3 needs Vulkan 1.3. Intel/AMD: /dev/dri (Mesa is in the image).
+    # NVIDIA: set GMA3_GPU=nvidia.com/gpu=all in .env (needs nvidia-container-toolkit with CDI).
     devices:
-      - nvidia.com/gpu=all
+      - ${GMA3_GPU:-/dev/dri}
       # gMA3 reads mouse/keyboard straight from evdev, not from X
       - /dev/input:/dev/input

@@ -17,9 +17,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libasound2t64 libpulse0 libfontconfig1 libfreetype6 libglib2.0-0t64 libdbus-1-3 libudev1 libusb-1.0-0 \
         libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libavahi-client3 libavahi-common3 libgnutls30t64 \
         libnspr4 libnss3 libsdl2-2.0-0 libva2 libva-drm2 libva-x11-2 libxcomposite1 libxdamage1 libxkbcommon0 libxv1 libvulkan1 \
-        x11-xserver-utils ca-certificates iproute2 \
+        mesa-vulkan-drivers x11-xserver-utils ca-certificates iproute2 \
     && rm -rf /var/lib/apt/lists/*
-# NixOS' CDI spec mounts the NVIDIA libraries but not the Vulkan ICD file
+# NixOS' CDI spec mounts the NVIDIA libraries but not the Vulkan ICD file; without NVIDIA the loader skips it
 RUN mkdir -p /usr/share/vulkan/icd.d && printf '%s\n' \
         '{"file_format_version": "1.0.1", "ICD": {"library_path": "libGLX_nvidia.so.0", "api_version": "1.3"}}' \
         > /usr/share/vulkan/icd.d/nvidia_icd.json

@@ -6,11 +6,28 @@ MA Lighting doesn't make an onPC version for Linux. This uses the Linux software
 
 ## Requirements
 
-- Linux with an X11 or Xwayland display (tested on NixOS with Hyprland).
-- An NVIDIA GPU with Vulkan 1.3 and the NVIDIA container toolkit, so Docker can use the GPU (`docker run --device nvidia.com/gpu=all` must work). On NixOS: `hardware.nvidia-container-toolkit.enable = true;`
+- Linux with an X11 or Xwayland display (tested on NixOS with Hyprland and with GNOME).
+- A GPU with Vulkan 1.3 (tested: NVIDIA RTX 3080, Intel UHD Graphics on a Comet Lake laptop).
 - Docker with Compose.
-- Your desktop user must have user ID `1000`. If yours differs, change `user:` in `docker-compose.yml` (run `id -u` to see yours).
 - [MA's onPC system requirements](https://help2.malighting.com/Page/grandMA3/onpc_system_requirements/en/).
+
+### GPU
+
+- **Intel or AMD:** nothing to set up. The container gets `/dev/dri` and uses Mesa's Vulkan drivers from the image.
+- **NVIDIA (proprietary driver):** install the NVIDIA container toolkit with CDI, so `docker run --device nvidia.com/gpu=all` works. On NixOS: `hardware.nvidia-container-toolkit.enable = true;`. Then create a `.env` file next to `docker-compose.yml`:
+  ```
+  GMA3_GPU=nvidia.com/gpu=all
+  ```
+
+### Display and user
+
+The container draws on your desktop's display (`$DISPLAY`, `:0` if unset). It finds the display's auth file on its own for GNOME, KDE and plain X11 (`$XAUTHORITY`); Hyprland and similar don't need one.
+
+If your user ID isn't `1000` (check with `id -u`), add it to `.env`:
+
+```
+HOST_UID=1001
+```
 
 ## Where to put the grandMA3 files
 
@@ -84,9 +101,9 @@ Your shows in `data/shows` stay where they are.
 ## What's in the setup, and why
 
 - **Host network:** MA-Net3 (sessions with other consoles) and Art-Net/sACN output need it. Anything gma3 listens on is on the host's ports, e.g. the GMA3MCP plugin's bridge on `127.0.0.1:9200`.
-- **`xhost` service:** gma3 runs as root, and the display only trusts your desktop user. This short-lived service runs as your user and allows root to draw windows, before gma3 starts.
+- **`xhost` service:** gma3 runs as root, and the display only trusts your desktop user. This short-lived service runs as your user (with your display's auth file, if there is one) and allows root to draw windows, before gma3 starts.
 - **Realtime scheduling (`SYS_NICE`, `rtprio`):** gma3 starts some of its tasks at realtime priority. Without it, mouse and keyboard input don't work, and the left control bar and the encoder bar are missing (the log shows `Task Noname not spawned (1)`).
-- **Vulkan ICD file in the image:** some NVIDIA container setups (e.g. NixOS) pass in the driver but not the file that tells Vulkan where it is.
+- **NVIDIA Vulkan ICD file in the image:** some NVIDIA container setups (e.g. NixOS) pass in the driver but not the file that tells Vulkan where it is. On other GPUs Vulkan skips it.
 - **Debian 13:** grandMA3 2.5 needs glibc 2.38 or newer, which Debian 12 doesn't have.
 
 ## Known limitations
